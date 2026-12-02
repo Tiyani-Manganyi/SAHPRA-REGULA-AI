@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 
 from ..auth import User, get_current_user
 from ..config import get_settings
@@ -111,6 +112,55 @@ def ingest_all(_: User = Depends(get_current_user)) -> IngestAllResponse:
                             "Bucket sync failed. See server logs.") from exc
 
     return IngestAllResponse(
+        total_objects=result.total_objects,
+        processed=result.processed,
+        skipped=result.skipped,
+        chunks=result.chunks,
+        failed=result.failed,
+    )
+
+
+class ClearReingestResponse(BaseModel):
+    cleared_docs: int
+    cleared_chunks: int
+    total_objects: int
+    processed: int
+    skipped: int
+    chunks: int
+    failed: list
+
+
+@router.post("/clear-and-reingest", response_model=ClearReingestResponse)
+def clear_and_reingest(_: User = Depends(get_current_user)) -> ClearReingestResponse:
+    """Clear the entire knowledge base and re-index everything from R2.
+    Use this when you've uploaded new documents and want a fresh index."""
+    from ..services.vector_store import get_store
+
+    store = get_store()
+    docs_before, chunks_before = store.counts()
+
+    # Clear the store
+    try:
+        store.clear()
+        logger.info("Cleared knowledge base: %s docs, %s chunks removed", docs_before, chunks_before)
+    except Exception as exc:
+        logger.exception("Failed to clear knowledge base")
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            f"Could not clear knowledge base: {exc}") from exc
+
+    # Re-ingest from R2
+    try:
+        result = ingest_entire_bucket()
+    except r2_client.R2Error as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Re-ingest after clear failed")
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            "Re-ingest failed. See server logs.") from exc
+
+    return ClearReingestResponse(
+        cleared_docs=docs_before,
+        cleared_chunks=chunks_before,
         total_objects=result.total_objects,
         processed=result.processed,
         skipped=result.skipped,

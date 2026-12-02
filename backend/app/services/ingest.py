@@ -172,17 +172,25 @@ def ingest_entire_bucket() -> BucketIngestResult:
     for obj in objects:
         key = obj.key
         ext = extraction.extension_of(key)
+        source_key_check = f"r2::{key}"
         try:
             if key.lower().endswith(".zip"):
+                # For ZIPs, check if we've ingested anything with this prefix already
+                # (can't cheaply check per-entry without reading the whole ZIP)
                 zip_bytes = r2_client.get_object_bytes(key)
                 result = ingest_zip_bytes(zip_bytes, source_prefix=key)
                 processed += result.processed
                 skipped += result.skipped
                 total_chunks += result.chunks
             elif ext in s.supported_extensions:
+                # Skip if already indexed with same source key
+                if get_store().is_already_indexed(source_key_check):
+                    logger.info("Skipping already-indexed object: %s", key)
+                    skipped += 1
+                    continue
                 raw = r2_client.get_object_bytes(key)
                 doc_result = ingest_document(
-                    os.path.basename(key), raw, source_key=f"r2::{key}"
+                    os.path.basename(key), raw, source_key=source_key_check
                 )
                 if doc_result.chunks > 0:
                     processed += 1

@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     # ---- Service -----------------------------------------------------------
     app_name: str = "SAHPRA Regulatory Intelligence API"
-    app_version: str = "3.0.0"
+    app_version: str = "3.1.0"
     environment: str = Field(default="development")
     api_prefix: str = "/api"
     log_level: str = Field(default="INFO")
@@ -46,13 +46,13 @@ class Settings(BaseSettings):
     data_dir: str = Field(default=os.environ.get("DATA_DIR", "./data"), alias="DATA_DIR")
     chunk_size: int = Field(default=1200, alias="CHUNK_SIZE")
     chunk_overlap: int = Field(default=200, alias="CHUNK_OVERLAP")
-    top_k: int = Field(default=5, alias="TOP_K")
-    max_upload_mb: int = Field(default=100, alias="MAX_UPLOAD_MB")
+    top_k: int = Field(default=10, alias="TOP_K")
+    max_upload_mb: int = Field(default=500, alias="MAX_UPLOAD_MB")
 
     # Limits applied when ingesting a ZIP archive from R2.
-    zip_max_entries: int = Field(default=2000, alias="ZIP_MAX_ENTRIES")
-    zip_max_entry_mb: int = Field(default=100, alias="ZIP_MAX_ENTRY_MB")
-    zip_max_total_mb: int = Field(default=2048, alias="ZIP_MAX_TOTAL_MB")
+    zip_max_entries: int = Field(default=10000, alias="ZIP_MAX_ENTRIES")
+    zip_max_entry_mb: int = Field(default=500, alias="ZIP_MAX_ENTRY_MB")
+    zip_max_total_mb: int = Field(default=10240, alias="ZIP_MAX_TOTAL_MB")
 
     # ---- Auth (Firebase, optional) ----------------------------------------
     # When false the API is open (useful for local development). Set to true in

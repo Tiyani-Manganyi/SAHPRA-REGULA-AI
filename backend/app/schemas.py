@@ -100,6 +100,24 @@ class IngestAllResponse(CamelModel):
     failed: List[str]
 
 
+class SearchRequest(CamelModel):
+    query: str
+    top_k: int = Field(default=10, alias="topK")
+
+
+class SearchResponse(CamelModel):
+    query: str
+    results: List[ChatSource]
+    count: int
+
+
+class KBStatsResponse(CamelModel):
+    documents: int
+    chunks: int
+    ready: bool
+    coverage: str
+
+
 class FindingItem(CamelModel):
     finding_ref: str = Field(alias="findingRef")
     file_name: str = Field(alias="fileName")

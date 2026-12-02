@@ -118,6 +118,15 @@ class VectorStore:
                 )
 
     # ---- writes -----------------------------------------------------------
+    def is_already_indexed(self, source_key: str) -> bool:
+        """Return True if a document with this source_key was already indexed successfully."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id FROM documents WHERE source_key=? AND status='INDEXED' LIMIT 1",
+                (source_key,),
+            ).fetchone()
+        return row is not None
+
     def add_document(self, file_name: str, source_key: str, content_type: str) -> str:
         doc_id = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
@@ -222,6 +231,17 @@ class VectorStore:
             d = conn.execute("SELECT COUNT(*) AS c FROM documents").fetchone()["c"]
             c = conn.execute("SELECT COUNT(*) AS c FROM chunks").fetchone()["c"]
         return int(d), int(c)
+
+    def clear(self) -> None:
+        """Delete all indexed documents, chunks, and findings from the store.
+        Used by the clear-and-reingest endpoint to reset the knowledge base."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM chunks")
+            conn.execute("DELETE FROM findings")
+            conn.execute("DELETE FROM documents")
+            conn.commit()
+        import logging
+        logging.getLogger(__name__).info("Knowledge base cleared (all documents and chunks removed)")
 
     def _load_matrix(self) -> Tuple[np.ndarray, List[sqlite3.Row]]:
         with self._connect() as conn:
