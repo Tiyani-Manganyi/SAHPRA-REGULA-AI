@@ -1,4 +1,4 @@
-"""Vercel serverless entry point — exposes the FastAPI app via Mangum."""
+"""Vercel serverless entry point — exposes the FastAPI app as native ASGI."""
 import sys
 import os
 
@@ -11,7 +11,4 @@ if _root not in sys.path:
 os.environ.setdefault("DATA_DIR", "/tmp/data")
 os.environ.setdefault("ENVIRONMENT", "production")
 
-from mangum import Mangum  # noqa: E402
 from backend.app.main import app  # noqa: E402
-
-handler = Mangum(app, lifespan="off")
