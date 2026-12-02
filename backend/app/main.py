@@ -67,18 +67,37 @@ def root() -> dict:
 def on_startup() -> None:
     logger.info("Starting %s v%s (%s)", settings.app_name,
                 settings.app_version, settings.environment)
-    from .services import embeddings
-    from .services.ingest import seed_knowledge_base_if_empty
+    from .services import embeddings, r2_client
+    from .services.ingest import ingest_entire_bucket, seed_knowledge_base_if_empty
     from .services.vector_store import get_store
 
     provider = embeddings.provider()
 
-    try:
-        seeded = seed_knowledge_base_if_empty()
-        if seeded:
-            logger.info("Auto-seeded knowledge base with %s document(s)", seeded)
-    except Exception:
-        logger.exception("Knowledge base seeding failed (continuing without it)")
+    # If R2 is configured and knowledge base is empty, auto-ingest all R2 objects
+    if r2_client.is_configured():
+        store = get_store()
+        docs_before, _ = store.counts()
+        if docs_before == 0:
+            logger.info("R2 configured and knowledge base empty — auto-ingesting all R2 objects...")
+            try:
+                result = ingest_entire_bucket()
+                logger.info(
+                    "R2 auto-ingest complete: %s objects processed, %s skipped, "
+                    "%s chunks indexed, %s failed",
+                    result.processed, result.skipped, result.chunks, len(result.failed)
+                )
+            except Exception:
+                logger.exception("R2 auto-ingest failed (continuing without it)")
+        else:
+            logger.info("Knowledge base already has %s document(s) — skipping R2 auto-ingest", docs_before)
+    else:
+        # Fall back to bundled seed documents
+        try:
+            seeded = seed_knowledge_base_if_empty()
+            if seeded:
+                logger.info("Auto-seeded knowledge base with %s document(s)", seeded)
+        except Exception:
+            logger.exception("Knowledge base seeding failed (continuing without it)")
 
     docs, chunks = get_store().counts()
     logger.info("Embedding provider=%s | indexed documents=%s chunks=%s | "
