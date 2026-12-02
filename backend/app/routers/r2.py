@@ -23,10 +23,14 @@ router = APIRouter(prefix="/r2", tags=["r2"])
 
 @router.get("/objects", response_model=R2ListResponse)
 def list_r2_objects(_: User = Depends(get_current_user)) -> R2ListResponse:
+    # Return empty list when R2 is not configured — no crash, just no objects
+    if not r2_client.is_configured():
+        return R2ListResponse(count=0, data=[])
     try:
         objects = r2_client.list_objects()
     except r2_client.R2Error as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        logger.warning("R2 list failed: %s", exc)
+        return R2ListResponse(count=0, data=[])
     return R2ListResponse(count=len(objects), data=objects)
 
 

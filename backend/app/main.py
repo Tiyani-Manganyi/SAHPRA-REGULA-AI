@@ -63,26 +63,23 @@ def root() -> dict:
     }
 
 
-import os as _os
+@app.on_event("startup")
+def on_startup() -> None:
+    logger.info("Starting %s v%s (%s)", settings.app_name,
+                settings.app_version, settings.environment)
+    from .services import embeddings
+    from .services.ingest import seed_knowledge_base_if_empty
+    from .services.vector_store import get_store
 
-if _os.environ.get("VERCEL") != "1":
-    @app.on_event("startup")
-    def on_startup() -> None:
-        logger.info("Starting %s v%s (%s)", settings.app_name,
-                    settings.app_version, settings.environment)
-        from .services import embeddings
-        from .services.ingest import seed_knowledge_base_if_empty
-        from .services.vector_store import get_store
+    provider = embeddings.provider()
 
-        provider = embeddings.provider()
+    try:
+        seeded = seed_knowledge_base_if_empty()
+        if seeded:
+            logger.info("Auto-seeded knowledge base with %s document(s)", seeded)
+    except Exception:
+        logger.exception("Knowledge base seeding failed (continuing without it)")
 
-        try:
-            seeded = seed_knowledge_base_if_empty()
-            if seeded:
-                logger.info("Auto-seeded knowledge base with %s document(s)", seeded)
-        except Exception:
-            logger.exception("Knowledge base seeding failed (continuing without it)")
-
-        docs, chunks = get_store().counts()
-        logger.info("Embedding provider=%s | indexed documents=%s chunks=%s | "
-                    "auth_required=%s", provider, docs, chunks, settings.require_auth)
+    docs, chunks = get_store().counts()
+    logger.info("Embedding provider=%s | indexed documents=%s chunks=%s | "
+                "auth_required=%s", provider, docs, chunks, settings.require_auth)

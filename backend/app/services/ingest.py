@@ -228,8 +228,16 @@ def seed_knowledge_base_if_empty() -> int:
 
     # data_dir is typically "./data"; seed_documents sits alongside it, e.g.
     # backend/data (vector store) and backend/data/seed_documents (sources).
+    # On Vercel, DATA_DIR=/tmp/data but the bundled seed files are in the
+    # repository at backend/data/seed_documents, so check both locations.
     data_root = os.path.abspath(s.data_dir)
     seed_dir = os.path.normpath(os.path.join(data_root, "seed_documents"))
+
+    if not os.path.isdir(seed_dir):
+        # Fallback: look relative to this file's package root (backend/app/services/)
+        # → go up 3 levels to reach the backend/ dir, then data/seed_documents
+        _pkg_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        seed_dir = os.path.join(_pkg_root, "data", "seed_documents")
 
     if not os.path.isdir(seed_dir):
         return 0

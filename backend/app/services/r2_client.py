@@ -44,11 +44,17 @@ def is_configured() -> bool:
 
 
 def list_objects(prefix: str = "") -> List[R2Object]:
-    """List every object in the bucket (handles pagination)."""
+    """List every object in the bucket (handles pagination).
+
+    Returns an empty list if R2 is not configured instead of crashing.
+    """
+    if not is_configured():
+        logger.info("R2 not configured — returning empty object list")
+        return []
     s = get_settings()
-    client = _client()
-    results: List[R2Object] = []
     try:
+        client = _client()
+        results: List[R2Object] = []
         paginator = client.get_paginator("list_objects_v2")
         for page in paginator.paginate(Bucket=s.r2_bucket, Prefix=prefix):
             for obj in page.get("Contents", []):
@@ -61,30 +67,38 @@ def list_objects(prefix: str = "") -> List[R2Object]:
                         e_tag=(obj.get("ETag") or "").strip('"') or None,
                     )
                 )
-    except (BotoCoreError, ClientError) as exc:
+        results.sort(key=lambda o: o.key)
+        return results
+    except R2Error:
+        raise
+    except (BotoCoreError, ClientError, Exception) as exc:
         logger.exception("R2 list_objects failed")
         raise R2Error(f"Could not list R2 objects: {exc}") from exc
-    results.sort(key=lambda o: o.key)
-    return results
 
 
 def get_object_bytes(key: str) -> bytes:
     """Download a single object into memory."""
+    if not is_configured():
+        raise R2Error("Cloudflare R2 is not configured.")
     s = get_settings()
-    client = _client()
     try:
+        client = _client()
         resp = client.get_object(Bucket=s.r2_bucket, Key=key)
         return resp["Body"].read()
-    except (BotoCoreError, ClientError) as exc:
+    except R2Error:
+        raise
+    except (BotoCoreError, ClientError, Exception) as exc:
         logger.exception("R2 get_object failed for key=%s", key)
         raise R2Error(f"Could not download '{key}' from R2: {exc}") from exc
 
 
 def head_object_size(key: str) -> Optional[int]:
+    if not is_configured():
+        return None
     s = get_settings()
-    client = _client()
     try:
+        client = _client()
         resp = client.head_object(Bucket=s.r2_bucket, Key=key)
         return int(resp.get("ContentLength", 0))
-    except (BotoCoreError, ClientError):
+    except (BotoCoreError, ClientError, Exception):
         return None
