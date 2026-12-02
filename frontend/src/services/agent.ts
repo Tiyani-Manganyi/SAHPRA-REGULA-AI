@@ -1,0 +1,12 @@
+import api from "./api";
+import type { ChatResponse, DocumentItem, FindingItem, R2Object } from "../types";
+export const getHealth = () => api.get("/health");
+export const getDocuments = async () => (await api.get<DocumentItem[]>("/documents")).data;
+export const uploadDocument = async (file:File) => { const body=new FormData(); body.append("file",file); return (await api.post("/documents/upload",body,{headers:{"Content-Type":"multipart/form-data"}})).data; };
+export type ChatHistoryTurn={role:"user"|"assistant";content:string};
+export const askAgent = async (message:string,history:ChatHistoryTurn[]=[]) => (await api.post<ChatResponse>("/chat",{message,history})).data;
+export const getR2Objects = async () => (await api.get<{count:number;data:R2Object[]}>("/r2/objects")).data;
+export const ingestZip = async (key:string) => (await api.post(`/r2/ingest-zip?key=${encodeURIComponent(key)}`)).data;
+export const ingestObject = async (key:string) => (await api.post(`/r2/ingest-object?key=${encodeURIComponent(key)}`)).data;
+export const ingestAll = async () => (await api.post(`/r2/ingest-all`)).data;
+export const getFindings = async () => (await api.get<{count:number;data:FindingItem[]}>("/findings")).data;
